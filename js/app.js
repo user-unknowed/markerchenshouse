@@ -312,7 +312,12 @@
       return `<pre>${escapeHtml(md)}</pre>`;
     }
     const { markdown: processedMd } = processReferences(md || "");
-    return window.marked.parse(processedMd);
+    const html = window.marked.parse(processedMd);
+    // 正文外链统一在新标签页打开（已带 target 的引用链接不重复处理）
+    return html.replace(
+      /<a href="(https?:\/\/[^"]+)">/g,
+      '<a href="$1" target="_blank" rel="noopener noreferrer">'
+    );
   }
 
   // ---------- 阅读进度条 ----------
