@@ -90,6 +90,8 @@ body {
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   transition: background var(--transition), color var(--transition);
 }
 
@@ -365,7 +367,9 @@ a:hover {
   font-size: 15.5px;
   line-height: 1.85;
   color: var(--text);
+  min-width: 0;
   word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 .markdown-body h1,
 .markdown-body h2,
@@ -404,17 +408,25 @@ a:hover {
 .markdown-body a {
   color: var(--accent);
   border-bottom: 1px solid transparent;
+  /* 长 URL 作为链接文字时不撑破容器 */
+  overflow-wrap: anywhere;
 }
 .markdown-body a:hover {
   border-bottom-color: var(--accent);
   text-decoration: none;
 }
 .markdown-body img {
-  max-width: 100%;
   display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  /* 原图统一为 16:9（1600×900）——先按比例占位，避免图片加载后页面跳动 */
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
   margin: 1.2em auto;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow);
+  background-color: var(--bg-code);
 }
 .markdown-body blockquote {
   margin: 1.2em 0;
@@ -427,12 +439,19 @@ a:hover {
 .markdown-body blockquote p:last-child {
   margin-bottom: 0;
 }
+/* 表格：外层容器负责横向滚动，窄屏下不会把页面撑宽 */
+.markdown-body .table-wrap {
+  max-width: 100%;
+  margin: 1.2em 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--radius-sm);
+}
 .markdown-body table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1.2em 0;
+  margin: 0;
   font-size: 14.5px;
-  overflow: hidden;
   border-radius: var(--radius-sm);
 }
 .markdown-body th,
@@ -455,6 +474,8 @@ a:hover {
   color: var(--code-text);
   padding: 2px 6px;
   border-radius: 4px;
+  /* 长标识符 / 命令在窄屏可换行，不产生横向滚动 */
+  overflow-wrap: anywhere;
 }
 .markdown-body pre {
   background: var(--bg-code);
@@ -462,6 +483,8 @@ a:hover {
   border-radius: var(--radius-sm);
   padding: 16px 18px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
   margin: 1.2em 0;
   line-height: 1.6;
 }
@@ -470,6 +493,7 @@ a:hover {
   color: var(--text);
   padding: 0;
   font-size: 14px;
+  overflow-wrap: normal;
 }
 .markdown-body hr {
   border: none;
@@ -1009,6 +1033,125 @@ a:hover {
     width: 100%;
     text-align: center;
     margin: 4px 0 0;
+  }
+}
+
+/* =========================================================
+   窄屏（手机）阅读优化
+   目标：360–430px 视口下单列、字号行高适合阅读、
+   配图与长链接不超出屏幕，桌面端不受影响
+   ========================================================= */
+@media (max-width: 640px) {
+  .container {
+    padding: 18px 14px 40px;
+  }
+  .post-detail {
+    padding: 20px 16px 24px;
+    border-radius: 10px;
+  }
+  .post-detail .post-header {
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+  }
+  .post-detail h1.post-title {
+    font-size: 23px;
+    line-height: 1.42;
+    letter-spacing: 0;
+    margin-bottom: 10px;
+  }
+  .post-detail .post-meta {
+    font-size: 12.5px;
+    gap: 6px 10px;
+  }
+
+  /* 正文：更大的字号与更舒展的行高 */
+  .markdown-body {
+    font-size: 17px;
+    line-height: 1.8;
+  }
+  .markdown-body h1 {
+    font-size: 22px;
+    line-height: 1.4;
+    margin: 1.5em 0 0.6em;
+  }
+  .markdown-body h2 {
+    font-size: 19.5px;
+    line-height: 1.45;
+    margin: 1.5em 0 0.6em;
+    padding-bottom: 0.3em;
+  }
+  .markdown-body h3 {
+    font-size: 18px;
+    line-height: 1.5;
+    margin: 1.4em 0 0.55em;
+  }
+  .markdown-body h4,
+  .markdown-body h5,
+  .markdown-body h6 {
+    font-size: 16.5px;
+    line-height: 1.55;
+    margin: 1.3em 0 0.5em;
+  }
+  .markdown-body ul,
+  .markdown-body ol {
+    padding-left: 1.25em;
+  }
+  .markdown-body li {
+    margin: 0.35em 0;
+  }
+  .markdown-body blockquote {
+    margin: 1.1em 0;
+    padding: 10px 14px;
+    border-left-width: 3px;
+  }
+  .markdown-body blockquote::before {
+    left: 8px;
+    font-size: 2.4em;
+  }
+  .markdown-body img {
+    margin: 1em auto;
+    border-radius: 8px;
+  }
+  .markdown-body pre {
+    padding: 12px 14px;
+  }
+  .markdown-body pre code {
+    font-size: 13px;
+  }
+  .markdown-body table {
+    font-size: 14px;
+  }
+  .markdown-body th,
+  .markdown-body td {
+    padding: 8px 10px;
+  }
+  .markdown-body hr {
+    margin: 1.6em 0;
+  }
+
+  /* 参考资料：收紧缩进，长 URL 换行更清楚 */
+  .markdown-body .references-title {
+    font-size: 19px !important;
+    margin-top: 2em !important;
+    padding-top: 1em !important;
+  }
+  .markdown-body .references-list {
+    padding: 0.9em 0.75em !important;
+  }
+  .markdown-body .references-list li {
+    padding: 0.5em 0 0.5em 2em !important;
+    font-size: 0.9em;
+  }
+  .markdown-body .ref-back-link {
+    float: none;
+    display: inline-block;
+  }
+
+  .back-link {
+    margin-bottom: 12px;
+  }
+  .post-nav a {
+    padding: 14px 16px;
   }
 }
 

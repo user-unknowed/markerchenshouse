@@ -307,6 +307,14 @@
     return { markdown: processedMd, refs };
   }
 
+  // 窄屏阅读优化：表格包一层横向滚动容器，图片延迟解码
+  function enhanceHtml(html) {
+    return html
+      .replace(/<table>/g, '<div class="table-wrap"><table>')
+      .replace(/<\/table>/g, "</table></div>")
+      .replace(/<img\s/g, '<img loading="lazy" decoding="async" ');
+  }
+
   function renderMarkdown(md) {
     if (typeof window.marked === "undefined") {
       return `<pre>${escapeHtml(md)}</pre>`;
@@ -314,9 +322,11 @@
     const { markdown: processedMd } = processReferences(md || "");
     const html = window.marked.parse(processedMd);
     // 正文外链统一在新标签页打开（已带 target 的引用链接不重复处理）
-    return html.replace(
-      /<a href="(https?:\/\/[^"]+)">/g,
-      '<a href="$1" target="_blank" rel="noopener noreferrer">'
+    return enhanceHtml(
+      html.replace(
+        /<a href="(https?:\/\/[^"]+)">/g,
+        '<a href="$1" target="_blank" rel="noopener noreferrer">'
+      )
     );
   }
 
