@@ -28,7 +28,7 @@
     return s
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (_, alt, src) {
-        return '<img src="' + src.replace(/^\.\//, '/') + '" alt="' + alt + '">';
+        return '<img src="' + src.replace(/^\.\//, location.origin + '/') + '" alt="' + alt + '">';
       })
       .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
