@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>390px 移动端核验</title>
+<style>
+  body { margin: 0; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; background: #111; color: #eee; }
+  #report { padding: 14px 16px 6px; font-size: 15px; }
+  #report h1 { font-size: 17px; margin: 0 0 8px; }
+  .pass { color: #4ade80; }
+  .fail { color: #f87171; }
+  .row { padding: 3px 0; border-bottom: 1px solid #333; word-break: break-word; }
+  #frame-wrap { padding: 8px 16px 40px; }
+  iframe { width: 390px; height: 900px; border: 2px solid #444; background: #fff; display: block; }
+</style>
+</head>
+<body>
+<div id="report"><h1>核验中…</h1></div>
+<div id="frame-wrap"><iframe id="frame"></iframe></div>
+<script>
+(function () {
+  var frame = document.getElementById('frame');
+  var out = document.getElementById('report');
+  // 站点根目录（例如 https://user-unknowed.github.io/markerchenshouse/）
+  var BASE = new URL('.', location.href).href;
+
+  // —— 极简 Markdown → HTML（仅覆盖本站文章用到的语法，不依赖 CDN）——
+  function inline(s) {
+    return s
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (_, alt, src) {
+        return '<img src="' + src.replace(/^\.\//, BASE) + '" alt="' + alt + '">';
+      })
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+
+  function toHtml(md) {
+    var lines = md.split('\n');
+    var html = [];
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^\s*$/.test(line) || /^---+$/.test(line)) { i++; continue; }
+      var m;
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+        html.push('<h' + m[1].length + '>' + inline(m[2]) + '</h' + m[1].length + '>');
+        i++; continue;
+      }
+      if (/^>\s?/.test(line)) {
+        var buf = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { buf.push(lines[i].replace(/^>\s?/, '')); i++; }
+        html.push('<blockquote>' + inline(buf.join(' ')) + '</blockquote>');
+        continue;
+      }
+      if (/^!\[/.test(line)) { html.push(inline(line)); i++; continue; }
+      var para = [];
+      while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^#{1,4}\s/.test(lines[i]) &&
+             !/^>\s?/.test(lines[i]) && !/^---+$/.test(lines[i])) {
+        para.push(lines[i]); i++;
+      }
+      html.push('<p>' + inline(para.join(' ')) + '</p>');
+    }
+    return html.join('\n');
+  }
+
+  function row(label, ok, detail) {
+    return '<div class="row ' + (ok ? 'pass' : 'fail') + '">' + (ok ? 'PASS' : 'FAIL') +
+      ' · ' + label + ' — ' + detail + '</div>';
+  }
+
+  fetch('./data/posts.json', { cache: 'no-cache' })
+    .then(function (r) { return r.json(); })
+    .then(function (posts) {
+      var post = posts.filter(function (p) { return p.id === 'ai-news-2027-01-02'; })[0];
+      var doc = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+        '<link rel="stylesheet" href="' + BASE + 'css/style.css"></head><body>' +
+        '<main class="container"><article id="post-detail" class="post-detail">' +
+        '<header class="post-header"><h1 class="post-title">' + post.title + '</h1></header>' +
+        '<div class="markdown-body" id="md-body">' + toHtml(post.content) + '</div>' +
+        '</article></main></body></html>';
+      frame.src = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
+      frame.addEventListener('load', function () {
+        waitAndRun(Date.now() + 20000);
+      });
+    });
+
+  function waitAndRun(deadline) {
+    var w = frame.contentWindow, d = frame.contentDocument;
+    var imgs = d ? d.querySelectorAll('.markdown-body img') : [];
+    var loaded = 0;
+    for (var k = 0; k < imgs.length; k++) if (imgs[k].complete) loaded++;
+    if (d && (loaded === imgs.length && imgs.length >= 9)) { run(); return; }
+    if (Date.now() > deadline) { run(); return; }
+    setTimeout(function () { waitAndRun(deadline); }, 400);
+  }
+
+  function run() {
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var vw = win.innerWidth;
+    var de = doc.documentElement;
+    var scrollW = Math.max(de.scrollWidth, doc.body.scrollWidth);
+    var clientW = de.clientWidth;
+
+    var over = [];
+    var all = doc.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (r.right > vw + 0.5 || el.scrollWidth > el.clientWidth + 1) {
+        over.push(el.tagName.toLowerCase() + '.' + (el.className || '-') +
+          ' right=' + r.right.toFixed(1) + ' scrollW=' + el.scrollWidth + ' clientW=' + el.clientWidth);
+      }
+    }
+
+    var imgs = doc.querySelectorAll('.markdown-body img');
+    var broken = 0, outOfView = 0, maxRight = 0, maxNatural = 0;
+    for (var j = 0; j < imgs.length; j++) {
+      var im = imgs[j];
+      if (!im.complete || im.naturalWidth === 0) broken++;
+      maxNatural = Math.max(maxNatural, im.naturalWidth);
+      var rect = im.getBoundingClientRect();
+      maxRight = Math.max(maxRight, rect.right);
+      if (rect.right > vw + 0.5) outOfView++;
+    }
+
+    var paras = doc.querySelectorAll('.markdown-body p').length;
+    var links = doc.querySelectorAll('.markdown-body a').length;
+    var allPass = vw === 390 && scrollW <= vw && over.length === 0 && broken === 0 &&
+      outOfView === 0 && imgs.length === 9;
+
+    var html = '<h1 class="' + (allPass ? 'pass' : 'fail') + '">总体：' + (allPass ? 'PASS' : 'FAIL') + '</h1>';
+    html += row('窄视口宽度为 390px', vw === 390, 'innerWidth=' + vw);
+    html += row('无横向滚动', scrollW <= vw, 'scrollWidth=' + scrollW + ' clientWidth=' + clientW);
+    html += row('无溢出元素', over.length === 0, '溢出节点数=' + over.length + (over.length ? '：' + over.slice(0, 3).join(' | ') : ''));
+    html += row('图片全部加载', broken === 0, 'img 数=' + imgs.length + ' 破图=' + broken + ' naturalWidth=' + maxNatural);
+    html += row('图片不出屏', outOfView === 0, '最右边界=' + maxRight.toFixed(1) + '（视口 ' + vw + '）');
+    html += row('正文与链接渲染', paras > 8 && links > 10, 'p=' + paras + ' a=' + links);
+    out.innerHTML = html;
+  }
+})();
+</script>
+</body>
+</html>
